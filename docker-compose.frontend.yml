@@ -1,0 +1,13 @@
+services:
+  delivery-frontend:
+    container_name: delivery-frontend
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:5173"
+    environment:
+      API_PROXY_TARGET: http://host.docker.internal:8003
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

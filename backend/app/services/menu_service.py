@@ -31,6 +31,18 @@ from app.core import (
 
 from app.repositories import  menu_repository
 
+
+def _restaurant_menu_cache_key(restaurant_id: int) -> str:
+    return f"restaurant:menus:{restaurant_id}"
+
+
+async def _invalidate_restaurant_menu_cache(restaurant_id: int):
+    # Remove the former misspelled key too, in case it is still populated.
+    await redis_client.delete(
+        _restaurant_menu_cache_key(restaurant_id),
+        f"restaurnat_id:{restaurant_id}",
+    )
+
 async def create_menu_item(
         db: AsyncSession,
         menu: MenuCreate,
@@ -96,6 +108,8 @@ async def create_menu_item(
         await db.flush()
 
         await db.commit()
+
+        await _invalidate_restaurant_menu_cache(menu.restaurant_id)
 
         logger.info(
             "Menu item created successfully (menu_id=%s)",
@@ -178,7 +192,7 @@ async def get_menu_items_by_restaurant_id(
         restaurant_id: int
     ):
 
-    cache_key = f"restaurnat_id:{restaurant_id}"
+    cache_key = _restaurant_menu_cache_key(restaurant_id)
 
     cached = await redis_client.get(cache_key)
 
@@ -284,6 +298,8 @@ async def update_menu_item(
 
         await db.commit()
 
+        await _invalidate_restaurant_menu_cache(menu.restaurant_id)
+
         await db.refresh(menu)
 
         logger.info(
@@ -372,6 +388,9 @@ async def delete_menu_item(
         await db.delete(menu)
 
         await db.commit()
+
+        await _invalidate_restaurant_menu_cache(menu.restaurant_id)
+        await redis_client.delete(f"menu_id:{menu_id}")
         
         logger.info(
             "Menu item deleted successfully (menu_id=%s)",
@@ -438,6 +457,8 @@ async def change_menu_status(
     try:
 
         await db.commit()
+
+        await _invalidate_restaurant_menu_cache(menu.restaurant_id)
 
         await db.refresh(menu)
 
